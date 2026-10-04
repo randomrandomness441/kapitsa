@@ -1,0 +1,56 @@
+# gh-dash config for FundaQuiz.
+#
+# Sections mirror the epic labels on the tracker, so the terminal view and
+# GitHub stay in step without anything to sync. Uses the auth `gh` already has —
+# no token to create or store.
+#
+#   gh dash                    (reads ~/.config/gh-dash/config.yml)
+#   gh dash -c tools/gh-dash.yml
+#
+# Keys: s / shift+tab switch sections · / filter · o open in browser
+#       d diff · c comment · enter preview · ? help
+
+issuesSections:
+  # What you can actually pick up right now — open, and nothing blocking it.
+  - title: Ready
+    filters: repo:randomrandomness441/fundaquiz is:open -label:blocker sort:created-asc
+
+  - title: E4 extractor
+    filters: repo:randomrandomness441/fundaquiz is:open label:epic:E4
+
+  - title: E3 sourcing
+    filters: repo:randomrandomness441/fundaquiz is:open label:epic:E3
+
+  - title: E2 judge
+    filters: repo:randomrandomness441/fundaquiz is:open label:epic:E2
+
+  - title: E5 generator
+    filters: repo:randomrandomness441/fundaquiz is:open label:epic:E5
+
+  - title: Blocked
+    filters: repo:randomrandomness441/fundaquiz is:open label:blocker
+
+  # Ruled out and recorded. Kept visible on purpose — the point of writing a dead
+  # end down is that you see it before proposing it again.
+  - title: Settled
+    filters: repo:randomrandomness441/fundaquiz is:closed label:dead-end
+
+prSections:
+  - title: Open PRs
+    filters: repo:randomrandomness441/fundaquiz is:open
+
+defaults:
+  view: issues
+  issuesLimit: 30
+  prsLimit: 20
+  preview:
+    open: true
+    width: 70
+
+repoPaths:
+  randomrandomness441/fundaquiz: /Users/sourav/Documents/fundaquiz
+
+theme:
+  ui:
+    table:
+      showSeparator: true

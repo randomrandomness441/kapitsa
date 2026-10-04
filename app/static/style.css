@@ -1,0 +1,271 @@
+:root{
+  --bg:#0b0a0c; --panel:#141216; --ink:#f3ece1; --muted:#8a8377;
+  --amber:#ffb84d; --coral:#ff7a59; --teal:#54e0c1;
+  --line:rgba(255,236,205,.10);
+  --ease:cubic-bezier(.22,1,.36,1);
+  --shadow:0 30px 80px -30px rgba(0,0,0,.9);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:
+    radial-gradient(120% 90% at 50% -10%, rgba(255,150,80,.10), transparent 55%),
+    radial-gradient(80% 60% at 90% 110%, rgba(84,224,193,.06), transparent 60%),
+    var(--bg);
+  color:var(--ink);
+  font-family:"Space Grotesk",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+  min-height:100%;
+}
+/* retro grain + warm glow */
+.grain{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:.06;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.glow{position:fixed;top:-30vh;left:50%;translate:-50% 0;width:70vw;height:70vh;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,184,77,.14),transparent);filter:blur(30px);pointer-events:none;z-index:0}
+
+section{position:relative;z-index:1;height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px}
+[hidden]{display:none!important}
+
+/* ── Landing ─────────────────────────────────────────── */
+.brand{position:fixed;top:26px;left:28px;font:700 14px/1 "Space Mono",monospace;letter-spacing:.22em;color:var(--muted)}
+.brand span{color:var(--amber)}
+.hero{font-family:"Instrument Serif",serif;font-weight:400;font-size:clamp(42px,8vw,88px);line-height:1.02;letter-spacing:-.01em;text-align:center;max-width:12ch}
+.hero em{font-style:italic;color:var(--amber);position:relative}
+.sub{margin-top:16px;color:var(--muted);font-size:clamp(14px,1.6vw,17px);letter-spacing:.01em}
+
+.ask{margin-top:38px;display:flex;gap:10px;width:min(560px,92vw);
+  background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01));
+  border:1px solid var(--line);border-radius:20px;padding:8px 8px 8px 20px;
+  box-shadow:var(--shadow);backdrop-filter:blur(8px);transition:border-color .35s var(--ease),transform .35s var(--ease)}
+.ask:focus-within{border-color:rgba(255,184,77,.5);transform:translateY(-2px)}
+.ask input{flex:1;background:none;border:0;outline:0;color:var(--ink);font-size:17px;font-family:inherit;letter-spacing:.005em}
+.ask input::placeholder{color:#5c574e}
+#go{display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;
+  background:linear-gradient(180deg,var(--amber),#f39a2c);color:#241a06;font:600 15px/1 "Space Grotesk",sans-serif;
+  padding:0 18px;height:48px;border-radius:14px;transition:transform .25s var(--ease),box-shadow .25s var(--ease),filter .25s var(--ease);
+  box-shadow:0 10px 24px -8px rgba(255,184,77,.55)}
+#go:hover{transform:translateY(-1px);filter:brightness(1.05);box-shadow:0 16px 30px -8px rgba(255,184,77,.7)}
+#go:active{transform:translateY(1px) scale(.98)}
+#go svg{transition:transform .3s var(--ease)}
+#go:hover svg{transform:translateX(3px)}
+
+.chips{margin-top:22px;display:flex;flex-wrap:wrap;gap:9px;justify-content:center;max-width:560px}
+.chips button{background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--muted);
+  font:500 13px/1 "Space Grotesk",sans-serif;padding:9px 15px;border-radius:999px;cursor:pointer;
+  transition:all .28s var(--ease)}
+.chips button:hover{color:var(--ink);border-color:rgba(255,184,77,.4);background:rgba(255,184,77,.06);transform:translateY(-2px)}
+/* picture round reads as a distinct mode, not just another topic */
+.chips button.chip-img{color:var(--teal);border-color:rgba(84,224,193,.35);background:rgba(84,224,193,.07)}
+.chips button.chip-img:hover{border-color:rgba(84,224,193,.6);background:rgba(84,224,193,.13)}
+
+.difficulty{margin-top:20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+.difflabel{font:700 11px/1 "Space Mono",monospace;letter-spacing:.18em;text-transform:uppercase;color:#5c574e;margin-right:4px}
+.difficulty button{background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--muted);
+  font:500 13px/1 "Space Grotesk",sans-serif;padding:8px 14px;border-radius:999px;cursor:pointer;transition:all .25s var(--ease)}
+.difficulty button:hover{color:var(--ink);border-color:rgba(84,224,193,.4)}
+.difficulty button.on{color:#08221d;background:var(--teal);border-color:var(--teal);font-weight:600}
+
+/* ── Auth ────────────────────────────────────────────── */
+.authbox{margin-top:34px;display:flex;flex-direction:column;gap:12px;width:min(360px,92vw)}
+.authbox input{background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01));
+  border:1px solid var(--line);border-radius:14px;padding:14px 18px;color:var(--ink);
+  font-size:16px;font-family:inherit;outline:0;transition:border-color .3s var(--ease)}
+.authbox input::placeholder{color:#5c574e}
+.authbox input:focus{border-color:rgba(255,184,77,.5)}
+.authbox #authGo{margin-top:4px;cursor:pointer;border:0;background:linear-gradient(180deg,var(--amber),#f39a2c);
+  color:#241a06;font:600 15px/1 "Space Grotesk",sans-serif;padding:14px;border-radius:14px;
+  transition:transform .25s var(--ease),filter .25s var(--ease);box-shadow:0 10px 24px -8px rgba(255,184,77,.55)}
+.authbox #authGo:hover{transform:translateY(-1px);filter:brightness(1.05)}
+.autherr{color:var(--coral);font:500 13px/1.3 "Space Grotesk",sans-serif;margin-top:2px}
+.authswitch{margin-top:18px;color:var(--muted);font-size:14px}
+.authswitch button{background:none;border:0;color:var(--amber);cursor:pointer;font:600 14px "Space Grotesk";text-decoration:underline;text-underline-offset:3px}
+.userbar{position:fixed;top:24px;right:26px;display:flex;align-items:center;gap:12px;z-index:3}
+.userbar span{font:600 13px/1 "Space Mono",monospace;color:var(--muted);letter-spacing:.04em}
+.userbar button{background:none;border:1px solid var(--line);color:var(--muted);cursor:pointer;
+  font:500 12px/1 "Space Grotesk";padding:7px 13px;border-radius:999px;transition:all .25s var(--ease)}
+.userbar button:hover{color:var(--ink);border-color:rgba(255,184,77,.4)}
+
+/* ── Round Creator link on landing ───────────────────── */
+.creator-link{margin-top:26px;background:none;border:0;cursor:pointer;color:var(--muted);
+  font:500 14px/1 "Space Grotesk",sans-serif;display:inline-flex;align-items:center;gap:8px;
+  padding:9px 4px;transition:color .25s var(--ease)}
+.creator-link span{color:var(--teal)}
+.creator-link em{font-style:normal;color:var(--amber);font-weight:600;border-bottom:1px solid rgba(255,184,77,.35)}
+.creator-link:hover{color:var(--ink)}
+
+/* ── Round Creator screen ────────────────────────────── */
+.creator{justify-content:flex-start;padding:22px 26px 50px;overflow-y:auto;height:auto;min-height:100dvh}
+.cbar{width:min(860px,96vw);display:flex;align-items:center;justify-content:space-between;margin:2px auto 20px}
+.csetup{width:min(860px,96vw);margin:0 auto 22px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01));
+  border:1px solid var(--line);border-radius:16px;padding:16px 16px 14px;box-shadow:var(--shadow)}
+.searchwrap{position:relative}
+.searchrow{display:flex;gap:9px}
+.suggest{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:20;
+  background:#1a171d;border:1px solid rgba(255,236,205,.16);border-radius:12px;overflow:hidden;
+  box-shadow:0 24px 50px -20px rgba(0,0,0,.85)}
+.suggest[hidden]{display:none}
+.sitem{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 15px;cursor:pointer;
+  border-bottom:1px solid var(--line);transition:background .12s var(--ease)}
+.sitem:last-child{border-bottom:0}
+.sitem.on,.sitem:hover{background:rgba(255,184,77,.1)}
+.sitem .slabel{font:600 14px/1 "Space Grotesk",sans-serif;color:var(--ink);text-transform:capitalize}
+.sitem .smeta{font:500 11px/1 "Space Mono",monospace;color:#5c574e;letter-spacing:.03em;text-transform:uppercase}
+.searchrow input{flex:1;background:rgba(255,255,255,.03);border:1px solid rgba(255,236,205,.15);border-radius:11px;
+  padding:12px 15px;color:var(--ink);font-size:15px;font-family:"Space Grotesk",sans-serif;outline:0;transition:border-color .25s var(--ease)}
+.searchrow input:focus{border-color:rgba(255,184,77,.55)}
+.searchrow input::placeholder{color:#5c574e}
+.searchrow .plus{border:1px solid rgba(255,184,77,.3);cursor:pointer;background:rgba(255,184,77,.1);
+  color:var(--amber);font:700 18px/1 "Space Grotesk",sans-serif;width:46px;border-radius:11px}
+.ctopics{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px;min-height:20px}
+.ctopics .chip{display:inline-flex;align-items:center;gap:7px;background:rgba(255,184,77,.09);
+  border:1px solid rgba(255,184,77,.26);color:var(--ink);font:600 12.5px/1 "Space Grotesk",sans-serif;
+  padding:7px 11px;border-radius:999px}
+.ctopics .chip .x{color:#5c574e;cursor:pointer;font-size:14px}
+.ctopics .chip:hover .x{color:var(--coral)}
+.ccontrols{display:flex;align-items:center;gap:13px;margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}
+.clab{font:700 10.5px/1 "Space Mono",monospace;letter-spacing:.15em;text-transform:uppercase;color:#5c574e}
+.seg{display:inline-flex;border:1px solid rgba(255,236,205,.15);border-radius:9px;overflow:hidden}
+.seg button{background:none;border:0;color:var(--muted);font:600 13px/1 "Space Grotesk",sans-serif;padding:8px 13px;cursor:pointer}
+.seg button.on{background:var(--amber);color:#241a06}
+.deal2{margin-left:auto;display:inline-flex;align-items:center;gap:7px;border:0;cursor:pointer;
+  background:linear-gradient(180deg,var(--amber),#f39a2c);color:#241a06;font:700 13.5px/1 "Space Grotesk",sans-serif;
+  padding:11px 18px;border-radius:11px;box-shadow:0 10px 24px -10px rgba(255,184,77,.6)}
+
+.board-head{width:min(860px,96vw);margin:0 auto 9px;display:flex;align-items:center;justify-content:space-between}
+.bmeta{font:700 10.5px/1 "Space Mono",monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.ramp{display:flex;align-items:center;gap:8px;font:600 9.5px/1 "Space Mono",monospace;letter-spacing:.13em;text-transform:uppercase;color:#5c574e}
+.ramp i{width:60px;height:4px;border-radius:3px;background:linear-gradient(90deg,var(--teal),var(--amber),var(--coral))}
+
+.board{width:min(860px,96vw);margin:0 auto;border:1px solid rgba(255,236,205,.15);border-radius:14px;overflow:hidden;background:var(--panel)}
+.bgrid{display:grid}
+.col-h{font-family:"Fredoka",system-ui,sans-serif;font-weight:700;font-size:15px;line-height:1.1;color:var(--ink);
+  text-align:center;padding:12px 6px;min-height:54px;display:flex;align-items:center;justify-content:center;
+  border-bottom:1px solid rgba(255,236,205,.15);border-right:1px solid var(--line);overflow-wrap:anywhere;text-wrap:balance;
+  text-transform:capitalize;letter-spacing:.01em}
+.col-h:last-child{border-right:0}
+.bcell{border-right:1px solid var(--line);border-bottom:1px solid var(--line);height:46px;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:background .16s var(--ease)}
+.bcell .score{font:700 17px/1 "Space Mono",monospace;font-variant-numeric:tabular-nums;color:var(--amber);transition:transform .16s var(--ease)}
+/* hover ONLY on cells still in play. It used to apply to finished ones too, so a
+   played cell lit up amber and its score scaled — it looked clickable when it
+   was not, which is most of why done-vs-left did not read at a glance. */
+.bcell:not(.done):hover{background:rgba(255,184,77,.09)}
+.bcell:not(.done):hover .score{transform:scale(1.14)}
+
+/* the whole tile fades, not just the number — that is what makes the remaining
+   cells pop across a 36-cell board */
+.bcell.done{cursor:default;opacity:.42}
+.bcell.done .score{font-size:15px}
+
+/* outcome stays colour-coded: knowing you got it vs gave up is worth seeing */
+.bcell.correct{background:rgba(84,224,193,.10)} .bcell.correct .score{color:var(--teal)}
+.bcell.wrong{background:rgba(255,122,89,.08)} .bcell.wrong .score{color:var(--coral)}
+/* third state: answer revealed, scored zero — duller than both correct and
+   wrong, so giving up never looks like an outcome */
+.bcell.shown{background:rgba(255,236,205,.04)} .bcell.shown .score{color:#6b665d}
+.bprog{margin-left:10px;color:var(--amber);font:600 11.5px/1 "Space Mono",monospace;
+  font-variant-numeric:tabular-nums}
+.boardhint{width:min(860px,96vw);margin:20px auto 0;color:#5c574e;font:500 11.5px/1.6 "Space Mono",monospace}
+
+/* board question modal */
+.scrim{position:fixed;inset:0;z-index:6;background:rgba(6,5,7,.72);backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;padding:24px}
+.scrim[hidden]{display:none}
+.qmodal{width:min(600px,94vw);background:linear-gradient(180deg,#17151a,#100e12);border:1px solid rgba(255,236,205,.15);
+  border-radius:20px;padding:28px 28px 22px;box-shadow:0 40px 90px -30px rgba(0,0,0,.9);position:relative}
+.qmeta{display:flex;align-items:center;gap:9px;font:700 10.5px/1 "Space Mono",monospace;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-bottom:15px}
+.qmeta .pts{color:#241a06;background:var(--amber);padding:5px 9px;border-radius:6px}
+.qmeta .qdiff{color:var(--coral)}
+.bq{font-family:"Instrument Serif",serif;font-size:clamp(19px,2.5vw,24px);line-height:1.34;margin-bottom:20px}
+.answer-row{display:flex;gap:9px}
+.answer-row input{flex:1;background:rgba(255,255,255,.03);border:1px solid rgba(255,236,205,.15);border-radius:11px;
+  padding:13px 15px;color:var(--ink);font-size:15.5px;font-family:"Space Grotesk",sans-serif;outline:0;transition:border-color .25s var(--ease)}
+.answer-row input:focus{border-color:rgba(255,184,77,.55)}
+.answer-row button{border:0;cursor:pointer;background:linear-gradient(180deg,var(--amber),#f39a2c);color:#241a06;
+  font:700 13.5px/1 "Space Grotesk",sans-serif;padding:0 19px;border-radius:11px}
+.ghost-btn{margin-top:11px;width:100%;background:transparent;border:1px solid rgba(255,236,205,.18);
+  border-radius:11px;color:var(--muted);cursor:pointer;padding:9px 0;
+  font:600 12.5px/1 "Space Grotesk",sans-serif;transition:all .16s var(--ease)}
+.ghost-btn:hover:not(:disabled){border-color:rgba(255,184,77,.45);color:var(--ink)}
+.ghost-btn:disabled{opacity:.35;cursor:default}
+.bverdict{margin-top:15px;min-height:22px;font:600 14.5px/1.4 "Space Grotesk",sans-serif;display:none}
+.bverdict.show{display:block}
+.bverdict.correct{color:var(--teal)} .bverdict.miss{color:var(--coral)}
+.bverdict.shown{color:var(--muted)}
+.bverdict small{display:block;color:var(--muted);font-weight:500;font-size:12.5px;margin-top:5px}
+.bverdict small b{color:var(--ink)}
+.qhint{margin-top:16px;padding-top:13px;border-top:1px dashed var(--line);font:500 11.5px/1.5 "Space Mono",monospace;color:#5c574e}
+.close{position:absolute;top:14px;right:16px;background:none;border:0;color:#5c574e;font-size:22px;cursor:pointer;line-height:1}
+
+/* ── Loading ─────────────────────────────────────────── */
+.loading{gap:26px}
+.deck{position:relative;width:96px;height:130px}
+.deck span{position:absolute;inset:0;border-radius:16px;border:1px solid var(--line);
+  background:linear-gradient(180deg,var(--panel),#0e0d10);box-shadow:var(--shadow);
+  animation:deal 1.5s var(--ease) infinite}
+.deck span:nth-child(2){animation-delay:.18s}
+.deck span:nth-child(3){animation-delay:.36s}
+@keyframes deal{0%{transform:translate(0,0) rotate(0)}40%{transform:translate(22px,-14px) rotate(7deg)}80%,100%{transform:translate(0,0) rotate(0);opacity:.35}}
+.loading p{color:var(--muted);font:400 15px/1 "Space Mono",monospace;letter-spacing:.06em}
+
+/* ── Viewer ──────────────────────────────────────────── */
+.viewer{justify-content:flex-start;padding-top:22px}
+.vbar{width:min(760px,94vw);display:flex;align-items:center;justify-content:space-between;gap:16px}
+.back{background:none;border:0;color:var(--muted);font:500 13px/1 "Space Grotesk",sans-serif;cursor:pointer;transition:color .25s}
+.back:hover{color:var(--ink)}
+.vtopic{font:700 12px/1 "Space Mono",monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--amber);opacity:.85}
+.counter{font:400 13px/1 "Space Mono",monospace;color:var(--muted)}
+
+.progress{width:min(760px,94vw);height:3px;margin:16px 0 6px;border-radius:2px;background:rgba(255,255,255,.06);display:flex;gap:4px}
+.progress i{flex:1;border-radius:2px;background:rgba(255,255,255,.08);transition:background .4s var(--ease)}
+.progress i.done{background:var(--amber)}
+.progress i.active{background:linear-gradient(90deg,var(--amber),var(--coral))}
+
+/* min-height:0 lets the stage SHRINK inside the flex column (default min-height:
+   auto blocks it) and scroll internally, so the nav below never leaves the
+   viewport no matter how long the question or the revealed answer gets. */
+.stage{flex:1;min-height:0;overflow-y:auto;width:min(760px,94vw);display:flex;align-items:center;justify-content:center;perspective:1400px}
+.card{position:relative;width:100%;min-height:min(46vh,420px);margin:auto 0;display:flex;flex-direction:column;justify-content:center;gap:22px;
+  background:linear-gradient(180deg,#17151a,#100e12);border:1px solid var(--line);border-radius:26px;padding:clamp(24px,4vw,46px);
+  box-shadow:var(--shadow);transition:transform .5s var(--ease),opacity .5s var(--ease)}
+.card::before{content:"";position:absolute;inset:0;border-radius:26px;padding:1px;pointer-events:none;
+  background:linear-gradient(160deg,rgba(255,184,77,.3),transparent 40%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.5}
+.card.out{opacity:0;transform:translateY(14px) scale(.985)}
+.kicker{font:700 13px/1 "Space Mono",monospace;letter-spacing:.2em;color:var(--muted)}
+.qtext{font-family:"Instrument Serif",serif;font-size:clamp(23px,3.4vw,36px);line-height:1.28;letter-spacing:.005em}
+/* rendered slide for image questions — capped so the text and nav stay visible */
+.qimage{display:block;width:100%;max-height:min(38vh,300px);object-fit:contain;
+  border-radius:14px;border:1px solid var(--line);background:#0d0c0f}
+.qimage[hidden]{display:none}
+
+.answer{max-height:0;opacity:0;overflow:hidden;transition:max-height .55s var(--ease),opacity .45s var(--ease),margin .45s var(--ease);
+  border-top:1px dashed var(--line);margin-top:0;padding-top:0}
+.card.revealed .answer{max-height:340px;opacity:1;margin-top:6px;padding-top:22px}
+.alabel{font:700 11px/1 "Space Mono",monospace;letter-spacing:.24em;text-transform:uppercase;color:var(--teal)}
+.atext{margin-top:12px;font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:clamp(19px,2.6vw,27px);color:var(--ink)}
+
+.reveal{align-self:flex-start;margin-top:8px;cursor:pointer;border:1px solid rgba(255,184,77,.35);
+  background:rgba(255,184,77,.06);color:var(--amber);font:600 14px/1 "Space Grotesk",sans-serif;
+  padding:12px 20px;border-radius:13px;transition:all .28s var(--ease)}
+.reveal:hover{background:rgba(255,184,77,.12);transform:translateY(-1px)}
+.card.revealed .reveal{display:none}
+
+.nav{flex-shrink:0;width:min(760px,94vw);display:flex;align-items:center;justify-content:space-between;padding:14px 2px 6px}
+.ghost{background:none;border:1px solid var(--line);color:var(--muted);font:500 14px/1 "Space Grotesk",sans-serif;
+  padding:12px 22px;border-radius:13px;cursor:pointer;transition:all .26s var(--ease)}
+.ghost:hover{color:var(--ink);border-color:rgba(255,255,255,.25);transform:translateY(-1px)}
+.ghost:disabled{opacity:.3;cursor:not-allowed;transform:none}
+.hint{font:400 12px/1 "Space Mono",monospace;color:#5c574e;letter-spacing:.04em}
+
+.empty{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;background:var(--bg)}
+.empty p{color:var(--muted);font-size:18px}
+.empty strong{color:var(--amber)}
+.emptyActions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.empty button{background:linear-gradient(180deg,var(--amber),#f39a2c);color:#241a06;border:0;padding:12px 22px;border-radius:13px;font:600 15px "Space Grotesk";cursor:pointer}
+/* the widen action is the primary choice; "try another" steps back to secondary */
+#emptyWiden{background:linear-gradient(180deg,var(--teal),#3cc3a6);color:#08221d}
+#emptyBack{background:none;border:1px solid var(--line);color:var(--muted)}
+#emptyBack:hover{color:var(--ink);border-color:rgba(255,255,255,.25)}
+
+@media (max-width:560px){.hint{display:none}.hero{font-size:44px}}

@@ -1,0 +1,59 @@
+# ── Secrets / local tool config ────────────────────────────────────────────
+.env
+*_env.sh
+opencode.json
+
+# ── Local runtime state & caches ───────────────────────────────────────────
+fundaquiz_kb.sqlite
+*.sqlite
+storage/
+qdrant_bin/
+.qdrant-initialized
+__pycache__/
+*.pyc
+tag_registry.json
+
+# ── Scratch / test-result artifacts ────────────────────────────────────────
+*_results.json
+ab_direct_results.json
+chain_test_results.json
+enrich_smoke_results.json
+yt_*.csv
+
+# ── macOS ──────────────────────────────────────────────────────────────────
+.DS_Store
+
+# ── Bulky / regenerable raw data (tracked outside git) ─────────────────────
+quiz_data/
+seed_data/
+data/
+processed/
+
+# ── Editor / tool state ────────────────────────────────────────────────────
+.claude/
+snapshots/
+
+# Generated training set + eval artefacts (rebuildable from sources.sqlite)
+data/train/
+tools/.venv-scenedetect/
+data_lecture/raw/
+data_lecture/work/*/frames/
+data_lecture/work/*/code/
+
+# ── Internal working notes (agent instructions, handoff, experiment log) ──
+CLAUDE.md
+docs/HANDOFF.md
+docs/EXPERIMENTS.md
+docs/ROADMAP.md
+docs/UTILITIES.md
+docs/research.md
+docs/design/
+
+# ── Local only: data, drafts and working files (not part of the product) ──
+data_gold/
+data_lecture/
+docs/blog/
+docs/cpp_concurrency/
+docs/fundaquiz_extraction_v2.md
+log.txt
+log_ex1.txt

@@ -1,0 +1,85 @@
+# CEILING STRESS TEST - every example truncated to the full cutoff_len 8192.
+# Proves no input this config can ever accept will OOM, including articles
+# longer than anything currently sourced.
+
+# Generator fine-tune — Qwen3-8B, 4-bit QLoRA, one adapter for BOTH tasks.
+#
+# Runs on a single 16GB Radeon RX 9070 (gfx1201) under WSL2 + ROCm 7.2.
+#
+# WHY 4-BIT: Qwen3-8B in bf16 is ~16GB of weights — the whole card, before a
+# single activation. 4-bit puts the frozen base at ~5.5GB and leaves room for
+# 8k-token activations. A 4-bit 8B beats a bf16 4B at equal memory, which is why
+# we are not training the smaller model.
+#
+# WHY ONE ADAPTER: the dataset holds [FIND_HOOK] and [WRITE_QUESTION] examples
+# tagged inline. 1,334 + 1,402 examples are each thin for an 8B LoRA; pooled
+# they are ~2,700, and the two jobs share the same sense of what is quiz-worthy.
+
+### model
+model_name_or_path: Qwen/Qwen3-8B
+trust_remote_code: true
+
+### quantization
+quantization_bit: 4
+quantization_method: bnb
+double_quantization: true
+# nf4 over fp4: 4-bit NormalFloat is designed for the roughly normal
+# distribution of trained weights and is the QLoRA paper's format.
+quantization_type: nf4
+# NOTE on the fp32 trap: bitsandbytes defaults bnb_4bit_compute_dtype to fp32,
+# which silently costs several times the speed — the smoke test on this box
+# warned about it explicitly. There is NO config key for it; LLaMA-Factory
+# derives it (model/model_utils/quantization.py sets
+# bnb_4bit_compute_dtype=model_args.compute_dtype), which comes from `bf16`
+# below. So `bf16: true` is what closes that trap — do not remove it.
+
+### method
+stage: sft
+do_train: true
+finetuning_type: lora
+lora_rank: 32
+lora_alpha: 64
+lora_dropout: 0.05
+# Attention AND the MLP projections. Attention-only adapters underfit when the
+# task is content selection rather than style, and hook-finding is selection.
+lora_target: all
+
+### dataset
+dataset: fundaquiz_ceiling
+dataset_dir: /home/creed/fundaquiz/alpaca
+template: qwen3
+# 8192 covers the corpus: measured p95 = 7,037 tokens and max = 7,514, so
+# nothing is truncated. Raising this buys nothing and costs memory.
+cutoff_len: 8192
+overwrite_cache: true
+preprocessing_num_workers: 8
+dataloader_num_workers: 2
+
+### output
+output_dir: /home/creed/fundaquiz/out/CEILING
+logging_steps: 5
+save_steps: 10000
+save_total_limit: 3
+plot_loss: true
+overwrite_output_dir: true
+report_to: none
+
+### train
+# Liger's fused linear+cross-entropy is REQUIRED here, not an optimisation.
+# Qwen3's vocabulary is 151,936, so at ~7,000 tokens the logits tensor is
+# 7000 x 151936 = 2.1GB in bf16, and transformers' ForCausalLMLoss upcasts it
+# to fp32 -> a single 4.2GB allocation that OOMs a 16GB card. Measured: the
+# model itself fit in 11.55GB and died on the LOSS. Liger computes the loss in
+# chunks and never materialises that tensor.
+enable_liger_kernel: true
+per_device_train_batch_size: 1
+gradient_accumulation_steps: 8       # effective batch 8
+learning_rate: 1.0e-4
+num_train_epochs: 2.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.03
+bf16: true
+gradient_checkpointing: true
+# Long articles make sequence length, not batch size, the memory driver.
+# Truncating from the LEFT would cut the article's opening, where 72% of hooks
+# sit; nothing should truncate at all at 8192, but the direction matters if it does.

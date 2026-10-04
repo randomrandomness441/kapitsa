@@ -1,0 +1,18 @@
+# FundaQuiz runtime dependencies.
+# Unpinned for now — pin exact versions after the §7 regression suite
+# (`python -m src.signals.gate`) passes on this set, so the frozen gate stays
+# reproducible. Import name → package where they differ.
+numpy
+pandas
+qdrant-client
+sentence-transformers
+requests
+groq
+cerebras-cloud-sdk      # imported as `cerebras`
+rapidfuzz
+scikit-learn            # imported as `sklearn`
+ollama
+python-dotenv           # imported as `dotenv`
+google-genai            # imported as `google.genai` (gemini extraction)
+python-pptx             # imported as `pptx` (PPTX text fallback; preferred path is
+                        # LibreOffice `.pptx`→PDF, a system tool — Gemini rejects .pptx)
