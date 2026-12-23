@@ -16,9 +16,13 @@ VALIDATION (both stored on the row, so bad records are filterable, not silent):
                 it, so a term absent from the source is invention. Unlike the
                 earlier cross-entity grounding check, this one is sound because
                 there is exactly one source.
-    coverage  = frac of the QUESTION's distinctive clue terms found in the
-                context. Low coverage means the article resolved but does not
-                carry the funda's hook.
+    coverage  = frac of the QUESTION's (plus answer's) distinctive terms found
+                in the ARTICLE, computed before the context is written. Low
+                coverage means the article resolved but does not carry the
+                funda's hook.
+    Neither compares the written context to the question, so a context can pass
+    both while omitting facts the question needs; that check lives in
+    hook_completeness.py.
 
 Rows below either threshold are still written (with the scores) so nothing is
 lost, but they are excluded by --good.

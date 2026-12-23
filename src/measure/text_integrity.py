@@ -182,6 +182,50 @@ def check(text: str, *, truncated: bool = False, min_chars: int = 60,
     return reads_as_a_question(t) if read else Integrity(ok=True)
 
 
+# ── the DECK gate ────────────────────────────────────────────────────────────
+# `check` above was built for VIDEO transcripts: a hardcoded crop clipped slide text
+# mid-word, so it refuses anything that looks cut (no '?', no final full stop, a stray
+# letter, the stub "am"). Deck text (PDF/PPTX) fails differently, and on the bank that
+# gate refused 574 of 1,848 questions (31%) that were intact (2026-10-15, read by hand):
+#   303 "no interrogative"   plot one-liners ("Wife cheats on and with her husband.") whose
+#                            round header is missing, and imperatives the regex lacks (ID, Give)
+#   241 "no terminal punct." ends in ")", a closing quote, a list item
+#    66 stub "am"            the English word: "What am I talking about?"
+#    60 dangling letters     list markers a. b) v., "i.e.", "e-book", "y-axis"
+# So the deck gate refuses ONLY evident damage and names media dependence honestly.
+# Blind spot, stated: a question truncated at its END with no marker passes this gate.
+_DECK_STUBS = re.compile(
+    r"\b(wh|inve|inclu|becau|throu|govern|repres|particip|measurem)\b(?!\w)", re.I)
+_MEDIA = re.compile(
+    r"\b(audio|listen(?:ing)? to|the following (?:song|clip|tune|sound|video|image|picture|photo)s?|"
+    r"(?:image|images|picture|pictures|photo|photos) follow|next slide|this (?:clip|audio))\b", re.I)
+_DECK_LETTER_OK = {"a", "i", "x"}          # x: "5 x 3"
+
+
+def check_deck(text: str) -> Integrity:
+    """Integrity gate for DECK-extracted questions. Refuses: fewer than 3 words; a lone
+    lowercase letter between spaces ("the director g of"); a known word stub (not "am");
+    and media dependence (audio / "the following song" / "image follows"), reported as
+    `media-dependent` so the caller records it as such, never as a failed judgement."""
+    t = " ".join((text or "").split())
+    problems: list[str] = []
+    if len(t.split()) < 3:
+        problems.append(f"too short ({len(t.split())} words)")
+    # a WHOLE whitespace-delimited token that is one lowercase letter. Letters with
+    # punctuation attached (a. b) i.e.) or a hyphen (e-book, y-axis) are not matched.
+    strays = [m.group(1) for m in re.finditer(r"(?<!\S)([a-z])(?!\S)", t)
+              if m.group(1) not in _DECK_LETTER_OK]
+    if strays:
+        problems.append(f"dangling letters: {', '.join(strays[:5])}")
+    stubs = _DECK_STUBS.findall(t)
+    if stubs:
+        problems.append(f"word stubs: {', '.join(sorted(set(s.lower() for s in stubs))[:5])}")
+    media = _MEDIA.search(t)
+    if media:
+        problems.append(f"media-dependent: {media.group(0).lower()}")
+    return Integrity(False, problems) if problems else Integrity(ok=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Check question text integrity.")
     ap.add_argument("--file", default="data_gold/major_questions.json")

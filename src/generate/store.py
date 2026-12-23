@@ -37,6 +37,20 @@ CREATE TABLE IF NOT EXISTS seeds (
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_seeds_ck ON seeds(composite_key);
+
+-- VERBATIM training hooks (rebuild_hooks.py). A NEW table, not a column on seeds:
+-- seeds.context holds the LLM summaries and is left untouched. Every span in
+-- spans_json satisfies article[start:end] == its text; passage_text is those
+-- spans joined by a blank line. Refreshed by upsert, never by wiping.
+CREATE TABLE IF NOT EXISTS hooks_v2 (
+    qid             INTEGER PRIMARY KEY,   -- FK to measurements.questions.id
+    passage_text    TEXT NOT NULL,
+    spans_json      TEXT NOT NULL,         -- [[start, end], ...] offsets into the article
+    source_url      TEXT,
+    retriever_score REAL,
+    method          TEXT,
+    built_at        TEXT
+);
 """
 
 # Added by migration, not drop-and-recreate (CLAUDE.md: never wipe, always ALTER).
@@ -78,6 +92,20 @@ def get_conn():
             pass
     conn.commit()
     return conn
+
+
+def upsert_hook(conn, qid: int, passage_text: str, spans: list, source_url: str | None,
+                retriever_score: float | None, method: str) -> None:
+    """Insert or replace one verbatim hook (versioned refresh, never a delete)."""
+    conn.execute(
+        "INSERT OR REPLACE INTO hooks_v2 (qid, passage_text, spans_json, source_url, "
+        "retriever_score, method, built_at) VALUES (?,?,?,?,?,?,datetime('now'))",
+        (qid, passage_text, json.dumps(spans), source_url, retriever_score, method))
+    conn.commit()
+
+
+def built_hook_qids(conn) -> set[int]:
+    return {r[0] for r in conn.execute("SELECT qid FROM hooks_v2")}
 
 
 def build_query(question: str, answer: str) -> str:

@@ -16,3 +16,8 @@ python-dotenv           # imported as `dotenv`
 google-genai            # imported as `google.genai` (gemini extraction)
 python-pptx             # imported as `pptx` (PPTX text fallback; preferred path is
                         # LibreOffice `.pptx`→PDF, a system tool — Gemini rejects .pptx)
+slidegrab @ git+https://github.com/randomrandomness441/slidegrab@v0.1.0
+                        # slides/text/narration from YouTube lecture or quiz videos. PRIVATE repo:
+                        # needs `gh auth login` (or a token) to install. Reading slide text needs
+                        # a provider key (ZAI_API_KEY / GEMINI_API_KEY / ANTHROPIC_API_KEY).
+                        # quiz mode also wants the `[cuts]` extra or SLIDEGRAB_SCENEDETECT.

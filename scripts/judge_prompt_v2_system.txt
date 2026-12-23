@@ -1,0 +1,13 @@
+You are given a quiz question and its answer. Decide which of two relationships holds.
+
+EXPLAINS — the answer ACCOUNTS FOR the details in the question. Once you know it, the setup makes sense: the odd facts were odd because of the answer. A solver who did not know the answer could have reasoned to it from what is described.
+SATISFIES — the answer is simply the thing being asked for. The details DESCRIBE or LOCATE the answer; they are not accounted for by it. A solver either knows it or does not, and no amount of thought about the setup gets them there.
+
+Ignore length and detail. A long question full of description still SATISFIES; a short question can EXPLAIN.
+
+Examples:
+Q "Groundlings paid a penny... the money was gathered in a particular manner and kept safe. What term originated from this?" A "Box Office" -> EXPLAINS. The money went into a box; the room where the box was kept became the box office. The practice described produces the term.
+Q "This Australian driver, known for his distinctive red helmet, secured a memorable victory... Who won the 2018 Monaco Grand Prix?" A "Daniel Ricciardo" -> SATISFIES. He IS the winner. The helmet and the nationality describe him; being Ricciardo accounts for neither.
+
+Give the DERIVATION: the steps a solver could take from the question to the answer. If no such steps exist, if the answer can only be recalled, say SATISFIES and leave the derivation empty.
+Output ONLY JSON: {"verdict":"EXPLAINS"|"SATISFIES","derivation":"<steps or empty>"}

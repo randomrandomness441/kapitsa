@@ -19,7 +19,7 @@ import random
 import sqlite3
 from pathlib import Path
 
-from src.llm.explanation_judge import rate, score_all
+from src.llm.explanation_judge import cache_key, legacy_key, rate, score_all
 
 SEED = 20260915
 OUT_DIR = Path("data_gold/bank_pilot")
@@ -54,10 +54,10 @@ def main() -> None:
     print(f"\n  funda bank n={len(rows_out)}  EXPLAINS {rate(rows_out):.0%}")
 
     # join verdicts back to the old construction label — the disagreement view
-    import hashlib
-    def key(q, ans):
-        return hashlib.sha1(f"{q}|{ans}".encode()).hexdigest()[:16]
+    # new versioned key first; the 2026-09-15 cache on disk is under the old key
     cache = json.loads((OUT_DIR / "funda_200.json").read_text())
+    def key(q, ans):
+        return cache_key(q, ans) if cache_key(q, ans) in cache else legacy_key(q, ans)
     by_old: dict = {0: [0, 0], 1: [0, 0], None: [0, 0]}
     for m in manifest:
         c = cache.get(key(m["question"], m["answer"]))

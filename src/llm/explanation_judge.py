@@ -41,24 +41,70 @@ the score, this judge reads length too and the result is void. That check is the
 point of the run rather than a footnote to it.
 
 MODEL
-glm-4.7 with thinking ENABLED. On the canonical negative — "known for his
+glm-5.3 with thinking ENABLED (MODEL below; the first fit was done on glm-4.7). On the canonical negative — "known for his
 distinctive red helmet" / "Daniel Ricciardo" — glm-4.5-air answers EXPLAINED and
 glm-4.7 answers IDENTIFIES. Air gets worse when allowed to think: given room it
 rationalises a description into an explanation, which is the hindsight trap this
 measure has to survive.
 
     python3 -m src.llm.explanation_judge --n 20
+
+HARDENING (audit, 2026-10-13) — none of this changes SYSTEM, so every gold number
+stays comparable:
+  * Verdict parse is EXACT. It used to be a substring test, so "NOT EXPLAINS" with
+    a derivation scored True. Anything but the tokens EXPLAINS / SATISFIES is a
+    failure (UNPARSEABLE), never a verdict.
+  * EXPLAINS with an empty derivation is its own status, `downgraded_no_derivation`,
+    not SATISFIES. It still scores False (the guard is unchanged) but "the code
+    overruled the model" is now separable from "the model said satisfies".
+  * The cache key includes model, a hash of SYSTEM, BUDGET and THINK. Rejected
+    alternative: keep sha1(q|a) — then changing the prompt or model silently serves
+    verdicts from the old measure. Old-format caches in data_gold/judge_cache/ stay
+    readable through `legacy_key`, but score_all never reuses them for a new key.
+  * The cache is written to a temp file and os.replace'd, so an interrupted write
+    leaves the previous file intact instead of a truncated JSON.
+
+PROMPT v3 (2026-10-13) — this DOES change SYSTEM, so earlier numbers (82% on gold, the
+51% bank pilot) belong to the previous prompt and must be re-measured before they are
+quoted next to v3 results (scripts/judge_prompt_eval.py does it). Owner's rule: a
+question whose answer comes from the meaning, translation, origin, acronym, pun or
+structure of a NAME is always a funda; a plain lookup never is. Evidence: in the 152
+scored bank-pilot rows, only 20 of the 37 name-wordplay-tagged questions were EXPLAINS.
+Alcheringa ("X is an Australian Aboriginal word meaning the eternal dreamtime") and the
+Panaji question were rejected, because SATISFIES was defined as "a solver either knows
+it or does not" and a name's meaning needs language knowledge. The model could already
+do it when the pattern was obvious (ANUSAT, the "Switzerland" bonus, Lava -> Lahore).
+  * The change: an explicit NAME DERIVATIONS clause under EXPLAINS, SATISFIES redefined
+    as a LOOKUP test, and four generic worked examples (none is a bank, gold or pilot
+    row, so the evaluation sets stay untouched by the prompt).
+  * Rejected: a second model call to classify the mechanism first (twice the calls and
+    a second unverifiable opinion); using question_types as ground truth (the label is
+    noisy: Mary Kom's "Unbreakable" is tagged name-wordplay and is a lookup).
+  * The guards are unchanged: the verdict still needs a non-empty derivation.
+
+PROMPT v3.1 (2026-10-15) — owner's refinement after v3 flagged 5 of 100 plain trivia
+questions. A name derivation counts only if everyday English or Hindi is enough to crack
+it. v3's own derivations had leaned on Greek roots (eukaryotic = "true nucleus", Socrates'
+*apologia* = defence), which assumes the audience reads Greek. Added to the NAME clause:
+specialist etymology is recall; a definition that asks for its term is a lookup; counting
+or listing items from stated facts is a lookup. Not hand-edited per item: the same four
+checks (gold, plain trivia, padded trivia, the frozen blind set) are re-run on the new
+prompt hash and the numbers are what decide.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from src.llm.llm_client import LLMError, call_zai, parse_json
-from src.measure.text_integrity import check as integrity
+from src.measure.text_integrity import check as integrity, check_deck
 
 MODEL = "glm-5.3"
 THINK = True
@@ -78,10 +124,20 @@ SYSTEM = (
     "it, the setup makes sense: the odd facts were odd because of the answer. A "
     "solver who did not know the answer could have reasoned to it from what is "
     "described.\n"
-    "SATISFIES — the answer is simply the thing being asked for. The details "
-    "DESCRIBE or LOCATE the answer; they are not accounted for by it. A solver "
-    "either knows it or does not, and no amount of thought about the setup gets "
-    "them there.\n\n"
+    "This includes NAME DERIVATIONS, but only those a solver can crack with everyday "
+    "English or Hindi: the question gives the meaning, translation, acronym, pun or "
+    "structure of a well-known name, term or title in plain words (or the name is "
+    "built from ordinary English or Hindi words), and the answer is the name that "
+    "carries it. Specialist etymology does NOT count: knowing that Greek karyon means "
+    "nucleus or that apologia means defence is recall of a word's origin, not "
+    "reasoning, so that question is SATISFIES. A definition that asks for the term it "
+    "defines is also a lookup, and so is counting or listing items from facts the "
+    "question already states. Put the link from the meaning to the name in the "
+    "derivation.\n"
+    "SATISFIES — the answer is a LOOKUP: one fact the solver retrieves, with details "
+    "that only DESCRIBE, LOCATE or list attributes of it. They are not accounted for "
+    "by the answer, and thinking about the setup does not connect them to it. A long "
+    "description around a single retrievable fact is still a lookup.\n\n"
     "Ignore length and detail. A long question full of description still "
     "SATISFIES; a short question can EXPLAIN.\n\n"
     "Examples:\n"
@@ -92,7 +148,18 @@ SYSTEM = (
     'Q "This Australian driver, known for his distinctive red helmet, secured a '
     'memorable victory... Who won the 2018 Monaco Grand Prix?" A "Daniel '
     'Ricciardo" -> SATISFIES. He IS the winner. The helmet and the nationality '
-    "describe him; being Ricciardo accounts for neither.\n\n"
+    "describe him; being Ricciardo accounts for neither.\n"
+    'Q "This Himalayan kingdom\'s name means \'Land of the Thunder Dragon\' in its own '
+    'language. Which country is it?" A "Bhutan" -> EXPLAINS. The question gives the '
+    "meaning of the name; the name carries it (Druk Yul, thunder dragon, Bhutan's "
+    "own name for itself).\n"
+    'Q "Which device\'s name is the acronym of \'RAdio Detection And Ranging\'?" '
+    'A "Radar" -> EXPLAINS. The name is built from the phrase given.\n'
+    'Q "Which element has atomic number 79 and is the metal most associated with '
+    'jewellery and the Gold Rush?" A "Gold" -> SATISFIES. A lookup: every detail '
+    "describes it and none is accounted for by the answer.\n"
+    'Q "Who wrote the novel Midnight\'s Children, which won the Booker Prize in '
+    '1981?" A "Salman Rushdie" -> SATISFIES. A lookup of one fact.\n\n'
     "Give the DERIVATION: the steps a solver could take from the question to the "
     "answer. If no such steps exist, if the answer can only be recalled, say "
     "SATISFIES and leave the derivation empty.\n"
@@ -100,9 +167,31 @@ SYSTEM = (
 )
 
 
-def judge(question: str, answer: str) -> tuple[bool | None, str]:
-    """See below. Damaged input is refused before it is scored."""
-    """-> (explains, derivation). None when the call failed.
+STATUSES = ("explains", "satisfies", "downgraded_no_derivation", "damaged", "media", "failed")
+
+# Everything that defines the measure. Stored with each relabel row and mixed into
+# every cache key: a changed prompt, model or budget is a different measurement.
+def prompt_hash() -> str:
+    return hashlib.sha1(SYSTEM.encode()).hexdigest()[:12]
+
+
+def judge_version() -> str:
+    """Read live (not frozen at import) so a changed constant changes the key."""
+    return hashlib.sha1(
+        f"{MODEL}|{prompt_hash()}|{BUDGET}|{THINK}".encode()).hexdigest()[:16]
+
+
+@dataclass
+class Verdict:
+    explains: bool | None          # None when not scored (damaged / failed)
+    status: str                    # one of STATUSES
+    derivation: str = ""
+    problems: list[str] = field(default_factory=list)
+
+
+def judge_full(question: str, answer: str, gate: str = "video") -> Verdict:
+    """Score one item and say WHY it got the score. Damaged input is refused
+    before it is scored.
 
     EXPLAINS is granted only when steps are actually present. Asking the model to
     withhold the verdict itself does not work: the earlier clause-level prompt
@@ -114,23 +203,66 @@ def judge(question: str, answer: str) -> tuple[bool | None, str]:
     # gold set arrived clipped mid-word — "the son of the director g", "the away
     # kit s d" — and the resulting 60% was read as the judge underperforming.
     # Damaged input is refused here so it is counted as damage, never as SATISFIES.
-    intact = integrity(question)
+    # gate="video" (default) is the strict transcript gate every gold number was measured
+    # with; gate="deck" is for PDF/PPTX bank rows (text_integrity.check_deck).
+    intact = check_deck(question) if gate == "deck" else integrity(question)
     if not intact:
-        return None, "DAMAGED: " + "; ".join(intact.problems)
+        if any(p.startswith("media-dependent") for p in intact.problems):
+            return Verdict(None, "media", problems=list(intact.problems))   # cannot be judged from text
+        return Verdict(None, "damaged", problems=list(intact.problems))
 
     user = f"QUESTION:\n{question[:1800]}\n\nANSWER:\n{answer[:200]}\n\nWhich holds?"
     try:
         got = parse_json(call_zai(SYSTEM, user, max_tokens=BUDGET,
                                   model=MODEL, thinking=THINK))
-    except (LLMError, ValueError):
-        return None, ""
-    verdict = str(got.get("verdict", "")).upper()
-    deriv = str(got.get("derivation", "")).strip()
-    if "EXPLAIN" in verdict and deriv:
-        return True, deriv
-    if "SATISF" in verdict or "EXPLAIN" in verdict:
-        return False, deriv
-    return None, ""
+    except (LLMError, ValueError) as e:
+        # Keep the provider's own words. A failure recorded with no reason cannot be
+        # told from a flaky call, a truncation or a moderation block (2026-10-15: four
+        # items failed on every batch retry yet judged fine one at a time).
+        return Verdict(None, "failed", problems=[f"{type(e).__name__}: {str(e)[:200]}"])
+    if not isinstance(got, dict):
+        return Verdict(None, "failed", problems=["UNPARSEABLE: not a JSON object"])
+    verdict = str(got.get("verdict", "")).strip().upper()
+    deriv = str(got.get("derivation", "") or "").strip()
+    if verdict == "EXPLAINS":
+        if deriv:
+            return Verdict(True, "explains", deriv)
+        return Verdict(False, "downgraded_no_derivation")
+    if verdict == "SATISFIES":
+        return Verdict(False, "satisfies", deriv)
+    return Verdict(None, "failed", problems=[f"UNPARSEABLE verdict: {verdict[:40]!r}"])
+
+
+def judge(question: str, answer: str) -> tuple[bool | None, str]:
+    """-> (explains, derivation). None when not scored. Kept for existing callers;
+    use judge_full when the reason matters."""
+    v = judge_full(question, answer)
+    if v.status == "damaged":
+        return None, "DAMAGED: " + "; ".join(v.problems)
+    return v.explains, v.derivation
+
+
+def cache_key(q: str, a: str) -> str:
+    """Versioned: model, prompt hash, budget and THINK are part of the identity."""
+    return hashlib.sha1(f"{judge_version()}|{q}|{a}".encode()).hexdigest()[:16]
+
+
+def legacy_key(q: str, a: str) -> str:
+    """The pre-hardening key. For READING old caches (data_gold/judge_cache/*,
+    data_gold/bank_pilot/*) only — score_all never serves these for a new key."""
+    return hashlib.sha1(f"{q}|{a}".encode()).hexdigest()[:16]
+
+
+def _atomic_write(path: Path, text: str) -> None:
+    """Temp file in the same directory, then os.replace: readers and an
+    interrupted write see the old file or the new one, never half of either."""
+    tmp = path.with_name(path.name + f".tmp{os.getpid()}")
+    try:
+        tmp.write_text(text)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def score_all(items: list[tuple[str, str]], workers: int = WORKERS,
@@ -139,35 +271,36 @@ def score_all(items: list[tuple[str, str]], workers: int = WORKERS,
 
     A run of this size took over half an hour with no output and no way to
     resume, three times, after the rule requiring both was written down. The
-    cache is keyed on the question so a re-run costs only what is new."""
-    import hashlib
-
+    cache is keyed on question, answer AND the judge version (see cache_key), so a
+    re-run costs only what is new under the CURRENT prompt/model/budget."""
     store: dict[str, dict] = {}
     if cache and cache.exists():
         store = json.loads(cache.read_text())
 
-    def key(q: str, a: str) -> str:
-        return hashlib.sha1(f"{q}|{a}".encode()).hexdigest()[:16]
+    key = cache_key
 
     todo = [(q, a) for q, a in items if key(q, a) not in store]
     print(f"    {label}: {len(items) - len(todo)} cached, {len(todo)} to score",
           flush=True)
     done = 0
-    lock = __import__("threading").Lock()
+    lock = threading.Lock()
 
     def one(qa):
         nonlocal done
         q, a = qa
-        v, d = judge(q, a)
+        r = judge_full(q, a)
+        v = r.explains
         with lock:
             done += 1
             if v is not None:
-                store[key(q, a)] = {"explains": v, "derivation": d,
+                store[key(q, a)] = {"explains": v, "derivation": r.derivation,
+                                    "status": r.status,
                                     "question": q[:110], "answer": a[:60]}
                 if cache:
-                    cache.write_text(json.dumps(store, ensure_ascii=False))
-            print(f"      {done}/{len(todo)}  {'FAILED' if v is None else ('EXPLAINS' if v else 'satisfies')}"
-                  f"  {a[:40]!r}", flush=True)
+                    _atomic_write(cache, json.dumps(store, ensure_ascii=False))
+            tag = ((r.status.upper() + (": " + r.problems[0][:90] if r.problems else ""))
+                   if v is None else ('EXPLAINS' if v else r.status))
+            print(f"      {done}/{len(todo)}  {tag}  {a[:40]!r}", flush=True)
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         list(pool.map(one, todo))

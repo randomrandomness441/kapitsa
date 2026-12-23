@@ -165,6 +165,42 @@ CREATE TABLE IF NOT EXISTS processed_decks (
     n_questions  INTEGER,
     processed_at TEXT
 );
+
+-- Explanation-judge relabel of the bank. Supersedes nothing: `construction` (a
+-- length detector) is left untouched. One row per (question, judge version);
+-- explains is NULL when the row was not scored (damaged / failed), and `status`
+-- says why. prompt_hash holds the judge version (model + SYSTEM hash + budget).
+CREATE TABLE IF NOT EXISTS construction_v2 (
+    question_id INTEGER NOT NULL,
+    explains    INTEGER,
+    status      TEXT NOT NULL,
+    derivation  TEXT,
+    problems    TEXT,
+    model       TEXT NOT NULL,
+    prompt_hash TEXT NOT NULL,
+    budget      INTEGER,
+    judged_at   TEXT NOT NULL,
+    PRIMARY KEY (question_id, prompt_hash)
+);
+
+-- The funda bank as currently defined. 'judge' = the explanation judge's latest
+-- run said EXPLAINS. 'wordplay' = typed name-wordplay (any rank) and not already
+-- 'judge'; owner policy keeps these in for now, and the reason column lets them be
+-- dropped later without a rebuild. "Latest run" = the prompt_hash of the most
+-- recently judged row (note: that is the judge VERSION, not the bare SYSTEM hash).
+CREATE VIEW IF NOT EXISTS funda_bank_v2 AS
+SELECT q.id AS question_id, 'judge' AS reason, q.question_text, q.answer
+FROM questions q JOIN construction_v2 c ON c.question_id = q.id
+WHERE c.status = 'explains' AND c.prompt_hash =
+      (SELECT prompt_hash FROM construction_v2 ORDER BY judged_at DESC LIMIT 1)
+UNION ALL
+SELECT q.id, 'wordplay', q.question_text, q.answer
+FROM questions q
+WHERE q.id IN (SELECT question_id FROM question_types WHERE type = 'name-wordplay')
+  AND q.id NOT IN (
+      SELECT question_id FROM construction_v2
+      WHERE status = 'explains' AND prompt_hash =
+            (SELECT prompt_hash FROM construction_v2 ORDER BY judged_at DESC LIMIT 1));
 """
 
 
@@ -268,6 +304,39 @@ def record_deck(conn: sqlite3.Connection, deck_hash: str, filename: str, n_quest
         "VALUES (?, ?, ?, ?)",
         (deck_hash, filename, n_questions, _now()),
     )
+
+
+def upsert_construction_v2(conn: sqlite3.Connection, question_id: int, *,
+                           explains, status: str, derivation: str, problems: str,
+                           model: str, prompt_hash: str, budget: int) -> None:
+    """Record one explanation-judge verdict. Versioned upsert, never a wipe."""
+    conn.execute(
+        "INSERT OR REPLACE INTO construction_v2 (question_id, explains, status, "
+        "derivation, problems, model, prompt_hash, budget, judged_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (question_id, None if explains is None else int(explains), status,
+         derivation, problems, model, prompt_hash, budget, _now()),
+    )
+    conn.commit()
+
+
+def construction_v2_done(conn: sqlite3.Connection, prompt_hash: str,
+                         redo: tuple[str, ...] = ()) -> set[int]:
+    """question_ids already judged under this judge version (the resume set).
+    'failed' rows are excluded: a transient provider error must stay retryable.
+    `redo` lists further statuses to treat as not done (e.g. ('damaged',) after the integrity
+    gate changed), so a rerun picks those rows up and the upsert replaces them."""
+    skip = ("failed",) + tuple(redo)
+    marks = ",".join("?" * len(skip))
+    return {r[0] for r in conn.execute(
+        f"SELECT question_id FROM construction_v2 WHERE prompt_hash = ? "
+        f"AND status NOT IN ({marks})", (prompt_hash, *skip))}
+
+
+def funda_bank_v2_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    """Rows in the funda_bank_v2 view, by reason."""
+    return dict(conn.execute(
+        "SELECT reason, COUNT(*) FROM funda_bank_v2 GROUP BY reason"))
 
 
 def set_tags(conn: sqlite3.Connection, question_id: int, tags) -> None:

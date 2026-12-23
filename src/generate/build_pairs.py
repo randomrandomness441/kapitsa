@@ -43,12 +43,21 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from src.generate.hook_completeness import check_hook
 from src.generate.netutil import canonical_url, n_tokens
 from src.generate.store import BANK_DB, get_conn
 
 MIN_GROUNDING = 0.60      # below this the context is not derived from its source
 MAX_ARTICLE_TOKENS = 7000  # Stage A input cap; longer articles are chunked to the hook
 HOLDOUT = 0.10
+# Grounding only proves the hook is not invented; it never compares hook to question.
+# hook_completeness does: drop rows whose question uses a fact the hook never states
+# (strict: every checkable fact). Unmeasurable rows (no extractable fact) are kept and counted.
+REQUIRE_COMPLETE_HOOK = True
+# Hook text source: "seeds" = seeds.context (legacy), "v2" = hooks_v2.passage_text from
+# rebuild_hooks. Seeds without a v2 hook are dropped (and counted) when "v2". Default
+# stays "seeds" until the v2 training set has been reviewed.
+HOOK_SOURCE = "seeds"
 
 # The hold-out is FROZEN to a fixed list of question ids, written once and read
 # forever after. Re-running the stratified split every build re-shuffles which
@@ -109,8 +118,19 @@ def load_records() -> list[dict]:
                 conn.execute("SELECT url, text FROM articles WHERE status = 'ok'")}
     conn.close()
     diff = _difficulty_map()
+    v2 = {}
+    if HOOK_SOURCE == "v2":
+        c = sqlite3.connect("file:data/sources.sqlite?mode=ro", uri=True)
+        v2 = dict(c.execute("SELECT qid, passage_text FROM hooks_v2"))
+        c.close()
     out = []
+    n_no_v2 = 0
     for qid, ans, ck, ctx, qtext, url, _unused, urls_json in rows:
+        if HOOK_SOURCE == "v2":
+            if not v2.get(qid):
+                n_no_v2 += 1
+                continue
+            ctx = v2[qid]
         if not (ctx and qtext and ans):
             continue
         # A re-sourced row keeps every source it ever used, and the leak test has
@@ -128,7 +148,30 @@ def load_records() -> list[dict]:
                     "all_urls": {canonical_url(u) for u in ([url] + alt) if u},
                     "article": _demojibake(articles.get(canon, "")),
                     "difficulty": diff.get(qid, "unknown")})
+    n_seeds = get_conn().execute("SELECT COUNT(*) FROM seeds").fetchone()[0]
+    print(f"  funnel: {n_seeds} seeds; {n_seeds - len(rows)} dropped by grounding "
+          f"(< {MIN_GROUNDING} or none); {len(out)} usable records"
+          + (f"; hook source v2 ({n_no_v2} seeds had no hooks_v2 row)" if HOOK_SOURCE == "v2" else ""))
     return out
+
+
+def apply_completeness_gate(train_r: list[dict], test_r: list[dict]) -> list[dict]:
+    """Drop TRAIN rows whose hook lacks a fact the question needs. The frozen
+    hold-out is never filtered — its status is printed for information only, so
+    the eval set cannot shrink or drift because the gate changed."""
+    def statuses(rs):
+        return [check_hook(r["context"], r["question"], r["answer"]).status for r in rs]
+    t = statuses(test_r)
+    print(f"  hold-out kept untouched: {len(test_r)} rows; completeness (info only): "
+          f"pass {t.count('pass')} fail {t.count('fail')} unmeasurable {t.count('unmeasurable')}")
+    if not REQUIRE_COMPLETE_HOOK:
+        print(f"  train candidates {len(train_r)}; hook-completeness gate OFF")
+        return train_r
+    s = statuses(train_r)
+    kept = [r for r, st in zip(train_r, s) if st != "fail"]
+    print(f"  train candidates {len(train_r)}; dropped by completeness {s.count('fail')} "
+          f"({s.count('unmeasurable')} unmeasurable kept); final train rows {len(kept)}")
+    return kept
 
 
 def split_by_source(records: list[dict], holdout: float, seed: int = 17):
@@ -235,6 +278,7 @@ def build(out_dir: str, holdout: float, refreeze: bool = False) -> None:
     if refreeze or not frozen.exists():
         freeze(records, frozen, holdout)
     train_r, test_r = apply_frozen(records, frozen)
+    train_r = apply_completeness_gate(train_r, test_r)
 
     counts = {}
     for name, rs in (("train", train_r), ("test", test_r)):
@@ -284,12 +328,19 @@ def build(out_dir: str, holdout: float, refreeze: bool = False) -> None:
 
 
 def main():
+    global REQUIRE_COMPLETE_HOOK, HOOK_SOURCE
     p = argparse.ArgumentParser(description="Emit the generator training set.")
     p.add_argument("--out", default="data/train")
     p.add_argument("--holdout", type=float, default=HOLDOUT)
     p.add_argument("--refreeze", action="store_true",
                    help="regenerate the frozen hold-out — INVALIDATES every previous score")
+    p.add_argument("--hook-source", choices=["seeds", "v2"], default=HOOK_SOURCE,
+                   help="where the hook text comes from (v2 = hooks_v2 table)")
+    p.add_argument("--allow-incomplete-hooks", action="store_true",
+                   help="disable the hook-completeness filter (for comparison)")
     a = p.parse_args()
+    HOOK_SOURCE = a.hook_source
+    REQUIRE_COMPLETE_HOOK = not a.allow_incomplete_hooks
     build(a.out, a.holdout, a.refreeze)
 
 
